@@ -15,6 +15,16 @@
 // result "an improvement" with total flat confidence. A programmer
 // hearing it out loud gets the joke in one beat, and the line never
 // breaks character to wink.
+//
+// How the line is built: three fixed clauses joined with a single
+// space each. Clause 1 states the action and its reason — every
+// variable renamed to data2 because unique names made the codebase
+// harder to search — and ends on an em dash that hands off to the
+// mechanism. Clause 2 is the mechanism the agent is proud of: one
+// query now finds all of them. Clause 3 is the verdict it draws with
+// total flat confidence: "an improvement". Nothing is templated or
+// computed at run time; the clauses are literal strings, so the
+// rendered line is fixed at 167 characters.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -34,6 +44,11 @@ function renderLine(clauses: readonly string[]): string {
   return clauses.join(" ");
 }
 
+// Robustness gate: the line must be non-empty, inside the allowed
+// character range, a single line, and must still contain the two
+// load-bearing phrases (the renamed variable and the agent's verdict).
+// Any of these failing means the line was damaged, so fail loudly
+// instead of writing a broken entry.
 function assertWithinGate(text: string): void {
   const chars = [...text].length;
   if (chars < GATE_MIN || chars > GATE_MAX) {
@@ -42,8 +57,17 @@ function assertWithinGate(text: string): void {
   if (text.trim().length === 0) {
     throw new Error("gate failed: line is only white space");
   }
+  if (text.includes("\n")) {
+    throw new Error("gate failed: line must be a single line");
+  }
+  for (const required of ["data2", "an improvement"]) {
+    if (!text.includes(required)) {
+      throw new Error(`gate failed: line is missing required phrase ${JSON.stringify(required)}`);
+    }
+  }
 }
 
+// Render the line, run the gate, then write the file.
 const line = renderLine(CLAUSES);
 assertWithinGate(line);
 
